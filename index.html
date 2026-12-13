@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>BUBU & DUDU // REACTION BOOTH</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;-webkit-user-select:none;user-select:none}
+body{background:radial-gradient(circle at top,#220710 0%,#090306 68%,#030102 100%);color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;overflow-x:hidden}
+
+.shell{width:100%;max-width:420px;background:rgba(15,5,9,.95);border:1px solid rgba(244,63,94,.35);border-radius:28px;padding:20px 16px 22px;box-shadow:0 28px 70px rgba(0,0,0,.92),0 0 40px rgba(225,29,72,.2);text-align:center}
+
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.badge{font-size:10px;letter-spacing:2px;color:#fb7185;background:rgba(244,63,94,.14);border:1px solid rgba(244,63,94,.38);padding:4px 10px;border-radius:20px;font-weight:700}
+.tag{font-size:10.5px;letter-spacing:1.4px;color:#fcd34d;font-weight:800}
+
+.title{font-size:20px;font-weight:800;color:#fff;margin-bottom:3px}
+.sub{font-size:12px;color:#fecdd3;opacity:.82;margin-bottom:12px}
+
+.stage-wrap{position:relative;width:100%;height:245px;border-radius:22px;overflow:hidden;border:1px solid rgba(244,63,94,.28);background:radial-gradient(circle at 50% 45%,rgba(244,63,94,.13),rgba(7,2,4,.96) 80%);margin-bottom:12px}
+#stage{width:100%;height:100%;display:block}
+.mood-pill{position:absolute;top:10px;left:50%;transform:translateX(-50%);font-size:9.5px;letter-spacing:1.6px;color:#fef08a;background:rgba(15,5,9,.85);border:1px solid rgba(252,211,77,.4);padding:4px 12px;border-radius:20px;font-weight:800;white-space:nowrap}
+
+.btns{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
+.mbtn{background:rgba(255,255,255,.03);border:1px solid rgba(244,63,94,.25);border-radius:13px;padding:9px 6px;color:#ffe4e6;font-size:11px;font-weight:800;cursor:pointer;transition:all .18s ease}
+.mbtn.active{background:rgba(244,63,94,.2);border-color:#fcd34d;color:#fef08a}
+.mbtn:active{transform:scale(.96)}
+
+.note-box{background:rgba(255,255,255,.03);border:1px solid rgba(244,63,94,.25);border-radius:16px;padding:12px 14px;min-height:68px;display:flex;align-items:center;justify-content:center}
+.note-text{font-size:12.5px;line-height:1.52;color:#ffe4e6}
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="top">
+    <span class="badge">A ♥ S // BOOTH 01</span>
+    <span class="tag">BUBU & DUDU</span>
+  </div>
+  <div class="title">Mood & Reaction Booth</div>
+  <div class="sub">Pick a vibe and watch them react</div>
+
+  <div class="stage-wrap">
+    <canvas id="stage"></canvas>
+    <div class="mood-pill" id="moodPill">MODE: HUG</div>
+  </div>
+
+  <div class="btns">
+    <button class="mbtn active" id="b-hug" onclick="setMood('hug')">🤗 HUG</button>
+    <button class="mbtn" id="b-cheer" onclick="setMood('cheer')">✨ CHEER</button>
+    <button class="mbtn" id="b-snack" onclick="setMood('snack')">🍓 SNACK</button>
+    <button class="mbtn" id="b-tease" onclick="setMood('tease')">😜 TEASE</button>
+    <button class="mbtn" id="b-love" onclick="setMood('love')">♥ A ♥ S</button>
+    <button class="mbtn" id="b-bday" onclick="setMood('bday')">🎂 DEC 15</button>
+  </div>
+
+  <div class="note-box">
+    <div class="note-text" id="noteText">Sending a tight hug right over to you, Sam—whenever the day feels heavy.</div>
+  </div>
+</div>
+
+<script>
+const moods={
+  hug:{
+    label:"MODE: HUG",
+    note:"Sending a tight hug right over to you, Sam—whenever the day feels heavy.",
+    freq:[523.25,659.25]
+  },
+  cheer:{
+    label:"MODE: CHEER UP",
+    note:"Zero doubt in my mind—you have got this, and I am always right in your corner.",
+    freq:[587.33,783.99]
+  },
+  snack:{
+    label:"MODE: SNACK TIME",
+    note:"Sharing the best treats and keeping your energy high through every busy hour.",
+    freq:[440,554.37]
+  },
+  tease:{
+    label:"MODE: PLAYFUL TEASE",
+    note:"Even when we tease each other, you know you are still my favorite person to bother.",
+    freq:[659.25,587.33]
+  },
+  love:{
+    label:"MODE: A ♥ S LOVE",
+    note:"Through every season and every spark—A ♥ S, side by side.",
+    freq:[523.25,783.99]
+  },
+  bday:{
+    label:"MODE: DEC 15 COUNTDOWN",
+    note:"Getting ready to celebrate you properly, Sam—your special day is almost here.",
+    freq:[659.25,880]
+  }
+};
+
+let currentMood='hug';
+let moodStart=performance.now();
+const canvas=document.getElementById('stage');
+const ctx=canvas.getContext('2d');
+let W=0,H=0;
+
+function resize(){
+  const wrap=canvas.parentElement;
+  W=canvas.width=wrap.offsetWidth*2;
+  H=canvas.height=wrap.offsetHeight*2;
+}
+resize();
+window.addEventListener('resize',resize);
+
+let audioCtx=null;
+function playPair(notes){
+  try{
+    if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+    notes.forEach((f,idx)=>{
+      const osc=audioCtx.createOscillator();
+      const g=audioCtx.createGain();
+      osc.type='sine';
+      osc.frequency.setValueAtTime(f,audioCtx.currentTime+idx*0.08);
+      g.gain.setValueAtTime(0.08,audioCtx.currentTime+idx*0.08);
+      g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+idx*0.08+0.35);
+      osc.connect(g);g.connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime+idx*0.08);
+      osc.stop(audioCtx.currentTime+idx*0.08+0.36);
+    });
+  }catch(e){}
+}
+
+const floaters=Array.from({length:16},()=>({
+  x:Math.random(),y:Math.random(),
+  vy:-0.0012-Math.random()*0.0015,
+  p:Math.random()*Math.PI*2
+}));
+
+function setMood(m){
+  currentMood=m;
+  moodStart=performance.now();
+  if(navigator.vibrate)navigator.vibrate(25);
+  playPair(moods[m].freq);
+  Object.keys(moods).forEach(k=>{
+    document.getElementById('b-'+k).classList.toggle('active',k===m);
+  });
+  document.getElementById('moodPill').textContent=moods[m].label;
+  document.getElementById('noteText').textContent=moods[m].note;
+}
+
+function drawCharacter(x,y,r,opts){
+  const {bodyCol,earCol,eyePatch,happy,wink,blush,bounce}=opts;
+  const cy=y+bounce;
+
+  ctx.save();
+  // Ears
+  ctx.fillStyle=earCol;
+  ctx.beginPath();
+  ctx.arc(x-r*0.72,cy-r*0.72,r*0.34,0,Math.PI*2);
+  ctx.arc(x+r*0.72,cy-r*0.72,r*0.34,0,Math.PI*2);
+  ctx.fill();
+
+  // Body / Head
+  ctx.fillStyle=bodyCol;
+  ctx.strokeStyle='rgba(252,211,77,0.35)';
+  ctx.lineWidth=2.5;
+  ctx.beginPath();
+  ctx.ellipse(x,cy+r*0.35,r*0.92,r*0.82,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(x,cy-r*0.22,r*0.86,0,Math.PI*2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Panda eye patches if enabled
+  if(eyePatch){
+    ctx.fillStyle='#1f161a';
+    ctx.beginPath();
+    ctx.ellipse(x-r*0.32,cy-r*0.25,r*0.24,r*0.18,-0.25,0,Math.PI*2);
+    ctx.ellipse(x+r*0.32,cy-r*0.25,r*0.24,r*0.18,0.25,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  // Blush
+  if(blush){
+    ctx.fillStyle='rgba(244,63,94,0.48)';
+    ctx.beginPath();
+    ctx.ellipse(x-r*0.48,cy-r*0.04,r*0.16,r*0.1,0,0,Math.PI*2);
+    ctx.ellipse(x+r*0.48,cy-r*0.04,r*0.16,r*0.1,0,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  // Eyes
+  ctx.strokeStyle='#180c10';
+  ctx.fillStyle='#180c10';
+  ctx.lineWidth=3;
+  ctx.lineCap='round';
+
+  // Left eye
+  if(happy){
+    ctx.beginPath();
+    ctx.arc(x-r*0.3,cy-r*0.24,r*0.11,Math.PI*1.1,Math.PI*1.9);
+    ctx.stroke();
+  }else{
+    ctx.beginPath();
+    ctx.arc(x-r*0.3,cy-r*0.24,r*0.09,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  // Right eye
+  if(happy||wink){
+    ctx.beginPath();
+    ctx.arc(x+r*0.3,cy-r*0.24,r*0.11,Math.PI*1.1,Math.PI*1.9);
+    ctx.stroke();
+  }else{
+    ctx.beginPath();
+    ctx.arc(x+r*0.3,cy-r*0.24,r*0.09,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  // Nose & Smile
+  ctx.beginPath();
+  ctx.arc(x,cy-r*0.11,r*0.06,0,Math.PI*2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(x,cy-r*0.05,r*0.14,0.15*Math.PI,0.85*Math.PI);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function render(ts){
+  const elapsed=(ts-moodStart)*0.001;
+  ctx.clearRect(0,0,W,H);
+
+  // Ground line
+  const groundY=H*0.78;
+  ctx.strokeStyle='rgba(244,63,94,0.28)';
+  ctx.lineWidth=2;
+  ctx.beginPath();
+  ctx.moveTo(W*0.1,groundY);
+  ctx.lineTo(W*0.9,groundY);
+  ctx.stroke();
+
+  const baseR=Math.min(W,H)*0.16;
+  const centerX=W*0.5;
+  const charY=groundY-baseR*0.95;
+
+  // Dynamic offsets per mood
+  let spread=W*0.21;
+  let b1=Math.sin(ts*0.005)*6;
+  let b2=Math.cos(ts*0.005)*6;
+
+  if(currentMood==='hug'){
+    const hugPull=Math.min(1,elapsed*2.5);
+    spread=W*(0.21-hugPull*0.095);
+    b1=Math.sin(ts*0.007)*8;
+    b2=Math.sin(ts*0.007+0.5)*8;
+  }else if(currentMood==='cheer'){
+    b1=-Math.abs(Math.sin(ts*0.009))*20;
+    b2=-Math.abs(Math.sin(ts*0.009+1.2))*20;
+  }else if(currentMood==='tease'){
+    b1=Math.sin(ts*0.012)*10;
+    b2=Math.cos(ts*0.006)*5;
+  }
+
+  // Left: Bubu (Warm Cream Bear)
+  drawCharacter(centerX-spread,charY,baseR,{
+    bodyCol:'#fff1f2',
+    earCol:'#fda4af',
+    eyePatch:false,
+    happy:currentMood==='hug'||currentMood==='cheer'||currentMood==='love',
+    wink:false,
+    blush:true,
+    bounce:b1
+  });
+
+  // Right: Dudu (Soft White/Rose Panda)
+  drawCharacter(centerX+spread,charY,baseR,{
+    bodyCol:'#ffffff',
+    earCol:'#27151b',
+    eyePatch:true,
+    happy:currentMood==='hug'||currentMood==='love'||currentMood==='bday',
+    wink:currentMood==='tease',
+    blush:true,
+    bounce:b2
+  });
+
+  // Snack prop if snack mode
+  if(currentMood==='snack'){
+    ctx.save();
+    ctx.fillStyle='#f43f5e';
+    ctx.shadowColor='#f43f5e';
+    ctx.shadowBlur=14;
+    ctx.beginPath();
+    ctx.arc(centerX,charY+baseR*0.25,14,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle='#10b981';
+    ctx.beginPath();
+    ctx.ellipse(centerX+3,charY+baseR*0.25-14,8,4,-0.5,0,Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Floating hearts/sparkles
+  floaters.forEach(f=>{
+    f.y+=f.vy;
+    if(f.y<0.08)f.y=0.72;
+    const fx=(f.x*0.7+0.15)*W+Math.sin(ts*0.003+f.p)*12;
+    const fy=f.y*H;
+    ctx.save();
+    ctx.globalAlpha=0.55;
+    ctx.fillStyle=currentMood==='cheer'||currentMood==='bday'?'#fcd34d':'#fb7185';
+    ctx.font='700 18px sans-serif';
+    ctx.textAlign='center';
+    ctx.fillText(currentMood==='cheer'?'✦':'♥',fx,fy);
+    ctx.restore();
+  });
+
+  requestAnimationFrame(render);
+}
+requestAnimationFrame(render);
+</script>
+</body>
+</html>
